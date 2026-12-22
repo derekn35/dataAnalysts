@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Data Analyst Quest</title>
+<style>
+:root{--bg:#eef3f6;--card:#fff;--ink:#14283a;--mut:#546b7d;--line:#c9d7e0;--acc:#0b7a75;--boss:#b4236a;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1d2a;--card:#172a3a;--ink:#e6f0f5;--mut:#9db2c1;--line:#2f475b;--acc:#4fd1c5;--boss:#ff7ab6;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:16px}
+h1,h2{font-family:Georgia,serif;line-height:1.2}
+header{position:sticky;top:0;background:var(--bg);border-bottom:2px solid var(--line);padding:10px 16px;z-index:1}
+header div{max-width:688px;margin:auto}
+progress{width:100%;height:14px;accent-color:var(--acc)}
+a{color:var(--acc)}
+details{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:10px 14px}
+summary{cursor:pointer;font-weight:600}
+.days{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.days label{border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer}
+.days label.boss{border:2px solid var(--boss)}
+input{accent-color:var(--acc)}
+input[type=number]{width:4.5em;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:4px}
+button,.file{font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+.mut{color:var(--mut)}
+</style>
+</head>
+<body>
+<header><div>
+<strong id="level"></strong> <span class="mut" id="stats"></span>
+<progress id="bar" aria-label="Progress to next level"></progress>
+</div></header>
+<main>
+<h1>Data Analyst Quest</h1>
+<p>30 minutes a day for 16 weeks. Start with 5 minutes of recall, spend 20 on the quest, then take 5 to log it.</p>
+<p class="mut">Session 10 XP, boss 30 XP, all 7 sessions in a week 20 XP, solving without hints 5 XP, explaining a concept 5 XP.</p>
+<details><summary>MATLAB traps</summary><ul>
+<li>Python indexes from 0, and <code>x[0:3]</code> stops before index 3.</li>
+<li>Indentation defines blocks. There is no <code>end</code>.</li>
+<li><code>b = a</code> does not copy a list.</li>
+<li><code>**</code> is power. In NumPy, <code>*</code> is element-wise and <code>@</code> is matrix multiplication.</li>
+</ul></details>
+<div id="weeks"></div>
+<h2>Back up your progress</h2>
+<p class="mut">Progress is saved in this browser only. Export it to move to another device.</p>
+<button id="exp">Export progress</button>
+<label class="file">Import progress <input type="file" id="imp" accept=".json"></label>
+<p id="msg" role="status"></p>
+</main>
+<script>
+const L={island:["SQL Island","https://sql-island.informatik.uni-kl.de"],bolt:["SQLBolt","https://sqlbolt.com"],lost:["Lost at SQL","https://lost-at-sql.therobinlord.com"],mys:["SQL Murder Mystery","https://mystery.knightlab.com"],dex:["Codédex","https://www.codedex.io"],chk:["CheckiO","https://checkio.org"],kag:["Kaggle Learn","https://www.kaggle.com/learn"],noir:["SQL Noir","https://sqlnoir.com"],squid:["SQL Squid Game","https://datalemur.com/sql-game"]};
+const worlds={1:"World 1: SQL foundations",5:"World 2: Python for a MATLAB brain",8:"World 3: Object-oriented programming",10:"World 4: Analyst toolkit",14:"World 5: Final campaign"};
+const W=[
+["SELECT, WHERE, ORDER BY","island bolt","Finish SQL Island"],
+["JOINs and NULLs","bolt","Write an inner and a left join and explain the difference"],
+["GROUP BY, HAVING, aggregates","lost","Answer 5 business questions of your own on a sample dataset"],
+["Subqueries and CASE","lost mys","Solve SQL Murder Mystery without the walkthrough"],
+["Types, strings, conditionals, loops","dex chk","Build a number-guessing game"],
+["Lists, dictionaries, sets, comprehensions","dex chk","Count word frequencies in a text file"],
+["Functions, modules, files, errors","dex chk","Rewrite a MATLAB research script in Python"],
+["Classes, objects, __init__, methods, self","dex","Build an RPG character that levels up using your XP rules"],
+["Inheritance, composition, __repr__, dataclasses","dex","Build a Dataset class that loads, cleans and summarizes a CSV"],
+["NumPy, pandas Series and DataFrames","dex kag","Load a CSV and answer 5 questions about it"],
+["Missing values, types, duplicates","kag","Clean a messy public dataset and record each decision"],
+["groupby, merge, pivot tables","dex kag","Reproduce your week 3 SQL answers in pandas"],
+["Charts with matplotlib and seaborn","kag","Tell a story with 3 charts"],
+["CTEs and window functions","noir squid","Clear harder SQL cases"],
+["Portfolio project: SQL to pandas to charts","kag","Publish it on GitHub with a short README"],
+["Timed interview questions","squid chk","Solve 3 SQL and 2 Python questions in 30 minutes, then present your project aloud"]];
+const KEY="daq-v1",levels=[[0,"Apprentice"],[300,"Query Scout"],[700,"Data Ranger"],[1100,"Pipeline Knight"],[1500,"Analyst Hero"]];
+const $=id=>document.getElementById(id);
+let S={};
+try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){$("msg").textContent="This browser is blocking storage. Export your progress to keep it."}}
+function score(){
+let xp=0,n=0;
+W.forEach((w,i)=>{let d=0;for(let j=0;j<7;j++)if(S[i+"d"+j])d++;n+=d;xp+=d*10+(S[i+"d6"]?30:0)+(d==7?20:0)+5*((+S[i+"h"]||0)+(+S[i+"e"]||0))});
+let k=0;while(levels[k+1]&&xp>=levels[k+1][0])k++;
+const next=levels[k+1];
+$("level").textContent=levels[k][1];
+$("stats").textContent=`${xp} XP, ${n} of 112 sessions`+(next?`, ${next[0]-xp} XP to ${next[1]}`:"");
+$("bar").max=next?next[0]-levels[k][0]:1;
+$("bar").value=next?xp-levels[k][0]:1;
+}
+function draw(){
+const cur=Math.max(0,W.findIndex((w,i)=>!S[i+"d6"]));
+$("weeks").innerHTML=W.map((w,i)=>(worlds[i+1]?`<h2>${worlds[i+1]}</h2>`:"")+
+`<details ${i==cur?"open":""}><summary>Week ${i+1}: ${w[0]}</summary>
+<p>Play: ${w[1].split(" ").map(k=>`<a href="${L[k][1]}" target="_blank" rel="noopener">${L[k][0]}</a>`).join(", ")}</p>
+<p><strong>Boss fight:</strong> ${w[2]}</p>
+<div class="days">${[0,1,2,3,4,5,6].map(j=>`<label class="${j==6?"boss":""}"><input type="checkbox" data-k="${i}d${j}" ${S[i+"d"+j]?"checked":""}> ${j==6?"Boss":"Day "+(j+1)}</label>`).join("")}</div>
+<p><label>Solved without hints <input type="number" min="0" data-k="${i}h" value="${+S[i+"h"]||0}"></label>
+<label>Concepts explained <input type="number" min="0" data-k="${i}e" value="${+S[i+"e"]||0}"></label></p></details>`).join("");
+score();
+}
+$("weeks").addEventListener("input",e=>{const t=e.target,k=t.dataset.k;if(!k)return;S[k]=t.type=="checkbox"?t.checked:Math.max(0,Math.floor(+t.value||0));save();score()});
+$("exp").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"}));a.download="quest-progress.json";a.click()};
+$("imp").onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d||typeof d!="object")throw 0;S=d;save();draw();$("msg").textContent="Progress imported."}catch(x){$("msg").textContent="That file couldn’t be read. Choose a quest-progress.json file you exported."}};
+draw();
+</script>
+</body>
+</html>
